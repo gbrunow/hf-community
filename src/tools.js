@@ -165,13 +165,29 @@ function eventsOn(iso, full = false) {
     for (const event of calendar.getEventsForDay(day)) {
       const when = event.isAllDayEvent()
         ? 'all day'
-        : `${event.getStartTime().toTimeString().slice(0, 5)}-${event.getEndTime().toTimeString().slice(0, 5)}`;
+        : eventSpan_(event.getStartTime(), event.getEndTime());
       const description = event.getDescription();
       const note = full ? description : description.split('\n\n').slice(0, 2).join(' ');
       lines.push(`  ${when.padEnd(11)} ${event.getTitle()}  <- ${note}`);
     }
   }
   return lines;
+}
+
+/**
+ * An event's date and times as YYYY-MM-DD HH:MM-HH:MM, with the end's date added when it ends
+ * on another day than it starts.
+ *
+ * @param {GoogleAppsScript.Base.Date} start
+ * @param {GoogleAppsScript.Base.Date} end
+ * @returns {string}
+ */
+function eventSpan_(start, end) {
+  const clock = (/** @type {GoogleAppsScript.Base.Date} */ d) => d.toTimeString().slice(0, 5);
+  const date = (/** @type {GoogleAppsScript.Base.Date} */ d) => isoDate_(new Date(d.getTime()));
+  return date(start) === date(end)
+    ? `${date(start)} ${clock(start)}-${clock(end)}`
+    : `${date(start)} ${clock(start)} -> ${date(end)} ${clock(end)}`;
 }
 
 /**
