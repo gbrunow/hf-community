@@ -232,7 +232,8 @@ function eventsTabRows(iso) {
 
 /**
  * Sends the given days to Gemini exactly as a sync would and reports how many of the events
- * it returned lack a start or an end time, without writing anything. Run it with
+ * it returned lack a start or an end time, and what came back for each day, without writing
+ * anything. Run it with
  * `npm run fn -- tryEventDays -p '["classes",["2026-11-20","2026-11-21"]]'`.
  *
  * @param {'classes' | 'closures'} kind
@@ -268,8 +269,18 @@ function tryEventDays(kind, isoDates) {
   /** @type {{ title: string, start?: string, end?: string }[]} */
   const events = (reply.results || []).flatMap((/** @type {{ events?: RawDayEvent[] }} */ r) => r.events || []);
   const withoutTimes = events.filter((e) => !e.start || !e.end);
-  return `${days.length} days sent, ${events.length} events back, ${withoutTimes.length} missing a start or an end` +
-    (withoutTimes.length ? `; first: ${JSON.stringify(withoutTimes[0])}` : '');
+  const perDay = days.map((day) => {
+    const result = (reply.results || []).find((/** @type {{ id: number }} */ r) => r.id === day.id);
+    const back = /** @type {RawDayEvent[]} */ (result?.events || [])
+      .map((e) => `${e.title} ${e.start || '?'}-${e.end || '?'}${e.wheels ? ` · ${e.wheels}` : ''}`)
+      .join('; ');
+    return `${day.date} ${day.weekday}: ${day.rows.length} row(s) -> ${back || '(no events)'}`;
+  });
+  return [
+    `${days.length} days sent, ${events.length} events back, ${withoutTimes.length} missing a start or an end` +
+      (withoutTimes.length ? `; first: ${JSON.stringify(withoutTimes[0])}` : ''),
+    ...perDay,
+  ].join('\n');
 }
 
 /**
