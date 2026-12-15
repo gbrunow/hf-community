@@ -2,11 +2,11 @@
  * @param {StudioCalendar} calendar
  * @param {Cell} cell
  * @param {Parsed} parsed
- * @param {(string | undefined)[]} [adopted] aligned with kilnSignatures_: an existing event's
+ * @param {(string | undefined)[]} adopted aligned with kilnSignatures_: an existing event's
  *   ID to list instead of making that event
  * @returns {string[]} aligned with kilnSignatures_
  */
-function createEvents_(calendar, cell, parsed, adopted = []) {
+function createEvents_(calendar, cell, parsed, adopted) {
   const description = eventDescription_(calendar, 'kiln', {
     dateLabel: cell.dateLabel,
     text: cell.text,
