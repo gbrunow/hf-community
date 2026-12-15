@@ -210,7 +210,7 @@ function tryParse(iso, text) {
     rowUrl: '',
   });
   const [parsed] = parseNotes_([cell], geminiModel_(true));
-  return parsed ? describeParsed_(parsed) : '(no result)';
+  return parsed ? describeParsed_(parsed, iso) : '(no result)';
 }
 
 /**

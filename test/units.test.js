@@ -106,15 +106,46 @@ test('validateParsed_ drops malformed or implausibly distant timed items', () =>
     cell,
   );
   assert.deepEqual(plain(parsed), {
-    activities: ['Bisque loading'],
+    activities: [{ title: 'Bisque loading', date: '2026-10-09' }],
     timed: [{ title: 'Unload', date: '2026-10-10', time: '11:00' }],
   });
 });
 
-test('validateParsed_ falls back to the raw note when nothing usable is left', () => {
+test("validateParsed_ keeps an all-day event's date within a week of the note's", () => {
   const cell = { date: date(2026, 10, 9), text: 'raw note' };
-  for (const reply of [{}, { events: [] }, { events: [{ title: '  ', date: '2026-10-09' }] }]) {
-    assert.deepEqual([...fn.validateParsed_(reply, cell).activities], ['raw note']);
+  const parsed = fn.validateParsed_(
+    {
+      events: [
+        { title: 'Fire Bisque', date: '2026-10-10' },
+        { title: 'Last week', date: '2026-10-02' },
+        { title: 'No date' },
+        { title: 'Bad date', date: 'Oct 10' },
+        { title: 'Not a day', date: '2026-13-45' },
+        { title: 'Too far', date: '2026-10-17' },
+      ],
+    },
+    cell,
+  );
+  assert.deepEqual(plain(parsed.activities), [
+    { title: 'Fire Bisque', date: '2026-10-10' },
+    { title: 'Last week', date: '2026-10-02' },
+    { title: 'No date', date: '2026-10-09' },
+    { title: 'Bad date', date: '2026-10-09' },
+    { title: 'Not a day', date: '2026-10-09' },
+    { title: 'Too far', date: '2026-10-09' },
+  ]);
+
+  const endOfMonth = { date: date(2026, 10, 30), text: 'raw note' };
+  const rolled = fn.validateParsed_({ events: [{ title: 'Fire Bisque', date: '2026-10-32' }] }, endOfMonth);
+  assert.deepEqual(plain(rolled.activities), [{ title: 'Fire Bisque', date: '2026-10-30' }], 'no such day');
+});
+
+test('validateParsed_ falls back to the raw note, on its own day, when nothing usable is left', () => {
+  const cell = { date: date(2026, 10, 9), text: 'raw note' };
+  for (const reply of [{}, { events: [] }, { events: [{ title: '  ', date: '2026-10-10' }] }]) {
+    assert.deepEqual(plain(fn.validateParsed_(reply, cell).activities), [
+      { title: 'raw note', date: '2026-10-09' },
+    ]);
   }
 });
 
@@ -147,14 +178,20 @@ test('styleOf_ recognizes the action-first titles the prompt asks for', () => {
   assert.equal(stage('Reduction stand by'), null);
 });
 
-test('describeParsed_ lists events with their style', () => {
-  const text = fn.describeParsed_({
-    activities: ['Bisque loading'],
-    timed: [{ title: 'Reduction unload', date: '2026-10-10', time: '11:00' }],
-  });
+test("describeParsed_ lists events with their style, dating those off the note's day", () => {
+  const text = fn.describeParsed_(
+    {
+      activities: [
+        { title: 'Load Bisque', date: '2026-10-09' },
+        { title: 'Fire Bisque', date: '2026-10-10' },
+      ],
+      timed: [{ title: 'Unload Reduction', date: '2026-10-10', time: '11:00' }],
+    },
+    '2026-10-09',
+  );
   assert.equal(
     text,
-    'Bisque loading [Loading] · 2026-10-10 11:00 Reduction unload [Unloading]',
+    'Load Bisque [Loading] · 2026-10-10 Fire Bisque [Firing] · 2026-10-10 11:00 Unload Reduction [Unloading]',
   );
 });
 

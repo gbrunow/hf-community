@@ -108,6 +108,29 @@ test("an edited note replaces only that note's events", () => {
   assert.match(world.summary(), /1 new \(1 events added\), 3 events removed/);
 });
 
+test("an all-day event Gemini dates on another day is created on that day", () => {
+  const world = newWorld();
+  const parse = world.gemini.parse;
+  world.gemini.parse = (note) =>
+    note.note === 'Oxidation to be loaded'
+      ? {
+          id: note.id,
+          events: [
+            { title: 'Load Oxidation', date: '2026-10-21' },
+            { title: 'Fire Oxidation', date: '2026-10-22' },
+            { title: 'Unload Oxidation', date: '2026-11-21' },
+          ],
+        }
+      : parse(note);
+
+  world.fn.sync();
+
+  const day = (title) => world.fn.isoDate_(byTitle(world, DT, title).date);
+  assert.equal(day('🔵 Load Oxidation'), '2026-10-21');
+  assert.equal(day('Fire Oxidation'), '2026-10-22', 'the next day');
+  assert.equal(day('🟢 Unload Oxidation'), '2026-10-21', "too far away: the note's own day");
+});
+
 test("a cleared note removes its events without calling Gemini", () => {
   const world = newWorld();
   world.fn.sync();

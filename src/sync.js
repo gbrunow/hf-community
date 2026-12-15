@@ -171,7 +171,7 @@ function createFresh_({ source, fresh }, context) {
       counts.added++;
       counts.events += source.countEvents(parsed);
       console.log(
-        `${dryRun ? 'Would add' : 'Added'} ${item.label}\n  → ${source.describe(parsed)}`,
+        `${dryRun ? 'Would add' : 'Added'} ${item.label}\n  → ${source.describe(parsed, item.payload)}`,
       );
       if (dryRun) continue;
 
@@ -262,16 +262,20 @@ function removeVanished_({ source, state, seen, window }, context) {
 }
 
 /**
- * "Bisque loading [Loading] · 2026-10-10 11:00 Reduction unload [Unloaded]"
+ * "Load Bisque [Loading] · 2026-10-10 Fire Bisque [Firing] · 2026-10-10 11:00 Unload
+ * Reduction [Unloading]": an all-day activity shows its date when it isn't the note's.
  *
  * @param {Parsed} parsed
+ * @param {string} noteDate YYYY-MM-DD
  * @returns {string}
  */
-function describeParsed_(parsed) {
+function describeParsed_(parsed, noteDate) {
   /** @param {string} title */
   const label = (title) => `${title} [${styleOf_(title)?.name || 'no style'}]`;
   return [
-    ...parsed.activities.map(label),
+    ...parsed.activities.map((activity) =>
+      activity.date === noteDate ? label(activity.title) : `${activity.date} ${label(activity.title)}`,
+    ),
     ...parsed.timed.map(
       (item) => `${item.date} ${item.time} ${label(item.title)}`,
     ),

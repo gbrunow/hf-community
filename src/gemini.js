@@ -189,36 +189,45 @@ function callGemini_({ systemPrompt, schema, input, model }) {
 /**
  * Splits Gemini's events into all-day activities and timed items, dropping timed items
  * the model got malformed or placed implausibly far from the row, and falls back to the
- * raw note when nothing usable is left.
+ * raw note when nothing usable is left. An all-day activity without a usable date goes on
+ * the note's own day.
  *
  * @param {RawParsed} parsed
  * @param {Cell} cell
  * @returns {Parsed}
  */
 function validateParsed_(parsed, cell) {
-  /** @type {string[]} */
+  const noteDate = isoDate_(cell.date);
+  /** @type {Activity[]} */
   const activities = [];
   /** @type {TimedItem[]} */
   const timed = [];
   for (const event of parsed.events || []) {
     const title = String(event.title ?? '').trim();
     if (!title) continue;
+    const date = nearbyDate_(event.date, cell.date);
     if (!event.time) {
-      activities.push(title);
+      activities.push({ title, date: date ?? noteDate });
       continue;
     }
-    const { date, time } = event;
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ||
-      !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
-    ) {
-      continue;
-    }
-    const daysAway =
-      Math.abs(parseIsoDate_(date ?? '').getTime() - cell.date.getTime()) /
-      86400000;
-    if (daysAway <= 7) timed.push({ title, date: date ?? '', time });
+    const { time } = event;
+    if (date && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) timed.push({ title, date, time });
   }
-  if (!activities.length && !timed.length) activities.push(cell.text);
+  if (!activities.length && !timed.length) activities.push({ title: cell.text, date: noteDate });
   return { activities, timed };
+}
+
+/**
+ * The date Gemini gave, if it is a real YYYY-MM-DD day within a week of the note's.
+ *
+ * @param {string | undefined} iso
+ * @param {Date} noteDate
+ * @returns {string | null}
+ */
+function nearbyDate_(iso, noteDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso ?? '')) return null;
+  const date = parseIsoDate_(iso ?? '');
+  if (isoDate_(date) !== iso) return null;
+  const daysAway = Math.abs(date.getTime() - noteDate.getTime()) / 86400000;
+  return daysAway <= 7 ? iso : null;
 }

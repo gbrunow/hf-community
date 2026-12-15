@@ -14,10 +14,10 @@ function createEvents_(calendar, cell, parsed) {
   /** @type {{ style: EventStyle | null, event: CalendarEventHandle }[]} */
   const events = [];
   for (const activity of parsed.activities) {
-    const { style, title } = styledTitle_(activity);
+    const { style, title } = styledTitle_(activity.title);
     events.push({
       style,
-      event: calendar.createAllDayEvent(title, cell.date, options),
+      event: calendar.createAllDayEvent(title, parseIsoDate_(activity.date), options),
     });
   }
   for (const item of parsed.timed) {

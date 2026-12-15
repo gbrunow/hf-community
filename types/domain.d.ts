@@ -50,8 +50,15 @@ interface TimedItem {
   time: string;
 }
 
+/** An all-day event a note mentions. */
+interface Activity {
+  title: string;
+  /** YYYY-MM-DD: the note's day, or the nearby day the note gives it. */
+  date: string;
+}
+
 interface Parsed {
-  activities: string[];
+  activities: Activity[];
   timed: TimedItem[];
 }
 
@@ -120,7 +127,8 @@ interface Source<T, R> {
   parse(payloads: T[], model: string): (R | undefined)[];
   /** Creates the events and returns their IDs. */
   createEvents(calendar: StudioCalendar, payload: T, result: R): string[];
-  describe(result: R): string;
+  /** One line for the logs; payload is the item the result came from. */
+  describe(result: R, payload: T): string;
   countEvents(result: R): number;
 }
 

@@ -22,7 +22,7 @@ function kilnSource_() {
       })),
     parse: (cells, model) => parseNotes_(cells, model),
     createEvents: createEvents_,
-    describe: describeParsed_,
+    describe: (parsed, cell) => describeParsed_(parsed, isoDate_(cell.date)),
     countEvents: (parsed) => parsed.activities.length + parsed.timed.length,
   };
 }
