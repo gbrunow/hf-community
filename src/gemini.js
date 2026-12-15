@@ -228,6 +228,7 @@ function nearbyDate_(iso, noteDate) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso ?? '')) return null;
   const date = parseIsoDate_(iso ?? '');
   if (isoDate_(date) !== iso) return null;
-  const daysAway = Math.abs(date.getTime() - noteDate.getTime()) / 86400000;
+  // Rounded, as a day across a clock change is 23 or 25 hours long.
+  const daysAway = Math.round(Math.abs(date.getTime() - noteDate.getTime()) / 86400000);
   return daysAway <= 7 ? iso : null;
 }

@@ -140,6 +140,34 @@ test("validateParsed_ keeps an all-day event's date within a week of the note's"
   assert.deepEqual(plain(rolled.activities), [{ title: 'Fire Bisque', date: '2026-10-30' }], 'no such day');
 });
 
+test('validateParsed_ counts days, not hours, across a clock change', () => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles'; // Clocks go back on Sun, Nov 1, 2026.
+  try {
+    const cell = { date: date(2026, 10, 28), text: 'raw note' };
+    const parsed = fn.validateParsed_(
+      {
+        events: [
+          { title: 'Fire Bisque', date: '2026-11-04' },
+          { title: 'Unload Bisque', date: '2026-11-04', time: '11:00' },
+          { title: 'Too far', date: '2026-11-05' },
+        ],
+      },
+      cell,
+    );
+    assert.deepEqual(plain(parsed), {
+      activities: [
+        { title: 'Fire Bisque', date: '2026-11-04' },
+        { title: 'Too far', date: '2026-10-28' },
+      ],
+      timed: [{ title: 'Unload Bisque', date: '2026-11-04', time: '11:00' }],
+    });
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
 test('validateParsed_ falls back to the raw note, on its own day, when nothing usable is left', () => {
   const cell = { date: date(2026, 10, 9), text: 'raw note' };
   for (const reply of [{}, { events: [] }, { events: [{ title: '  ', date: '2026-10-10' }] }]) {
