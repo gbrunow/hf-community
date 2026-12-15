@@ -82,7 +82,7 @@ interface SyncedEntry {
   ids: string[];
   /**
    * Each event's signature (eventSignature_), aligned with ids, for sources whose items share
-   * events; absent for other sources and for entries saved before sharing existed.
+   * events; absent for sources that don't. An entry without it never shares its events.
    */
   signatures?: string[];
 }
