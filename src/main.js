@@ -58,11 +58,85 @@ function syncNow_() {
   run_({ dryRun: false, pastDays: CONFIG.WINDOW_PAST_DAYS });
 }
 
-function forceSync() {
+/**
+ * Deletes the events the script made and builds them again from the sheet, so a change to
+ * how events are made shows on events that already exist. With no options it rebuilds every
+ * source. `target` limits it to one source or several ("kiln", "discard", "closures",
+ * "classes"); `start` to the days from then on; `range` to the days from its start through its
+ * end. Only the days rebuilt are read by Gemini again, and only days the sync reads (from
+ * WINDOW_PAST_DAYS ago to the source's look-ahead) are touched. Run it with
+ * `npm run fn -- forceSync -p '[{"target":"kiln","start":"2026-12-06"}]'`.
+ *
+ * @param {ForceSyncOptions} [options]
+ */
+function forceSync(options = {}) {
+  const scope = forceSyncScope_(options);
   withLock_('forceSync', () => {
-    resetAll_();
+    for (const source of scope.sources) clearScope_(source, scope);
     syncNow_();
   });
+}
+
+/**
+ * Checks forceSync's options before anything is deleted.
+ *
+ * @param {ForceSyncOptions} options
+ * @returns {{ sources: Source<any, any>[], start?: string, end?: string }}
+ */
+function forceSyncScope_({ target, start, range } = {}) {
+  const names = target === undefined ? undefined : [target].flat();
+  const sources = names ? names.map(sourceNamed_) : sources_();
+  if (start !== undefined && range !== undefined) {
+    throw new Error('Give either start or range, not both');
+  }
+  if (range !== undefined) {
+    if (!range.start || !range.end) throw new Error('range needs a start and an end');
+    const from = checkedDay_(range.start, 'start');
+    const to = checkedDay_(range.end, 'end');
+    if (to < from) throw new Error(`end is before start: ${to} < ${from}`);
+    return { sources, start: from, end: to };
+  }
+  return { sources, start: start === undefined ? undefined : checkedDay_(start, 'start') };
+}
+
+/**
+ * @param {string} value
+ * @param {string} name
+ * @returns {string}
+ */
+function checkedDay_(value, name) {
+  if (typeof value !== 'string' || isoDate_(parseIsoDate_(value)) !== value) {
+    throw new Error(`${name} must be a date like 2026-12-06`);
+  }
+  return value;
+}
+
+/**
+ * Deletes a source's events and forgets its items inside forceSync's days, limited to the
+ * days the sync reads, since an item outside them would not be rebuilt.
+ *
+ * @param {Source<any, any>} source
+ * @param {{ start?: string, end?: string }} scope
+ */
+function clearScope_(source, { start, end }) {
+  const props = PropertiesService.getScriptProperties();
+  if (start === undefined) {
+    const events = clearSource_(source, props);
+    console.log(`Reset ${source.name}: deleted ${events} event(s).`);
+    return;
+  }
+  const today = startOfDay_(new Date());
+  const first = isoDate_(addDays_(today, -CONFIG.WINDOW_PAST_DAYS));
+  const last = isoDate_(addDays_(today, source.lookaheadDays ?? syncMaxDaysAhead_()));
+  const from = start < first ? first : start;
+  const to = end === undefined || end > last ? last : end;
+  if (from !== start || to !== (end ?? to)) {
+    console.log(
+      `${source.name}: part of the range is outside the sync window (${first} to ${last}); rebuilding ${from} to ${to}.`,
+    );
+  }
+  const events = clearSource_(source, props, { start: from, end: to });
+  console.log(`Reset ${source.name} ${from} to ${to}: deleted ${events} event(s).`);
 }
 
 function installTrigger() {
@@ -196,14 +270,22 @@ function resetSource(name) {
 
 /** @param {string} name */
 function resetOne_(name) {
+  const events = clearSource_(sourceNamed_(name), PropertiesService.getScriptProperties());
+  console.log(`Reset ${name}: deleted ${events} event(s). Run sync() to rebuild.`);
+}
+
+/**
+ * @param {string} name a source's name
+ * @returns {Source<any, any>}
+ */
+function sourceNamed_(name) {
   const source = sources_().find((s) => s.name === name);
   if (!source) {
     throw new Error(
       `No source named "${name}"; the sources are ${sources_().map((s) => s.name).join(', ')}`,
     );
   }
-  const events = clearSource_(source, PropertiesService.getScriptProperties());
-  console.log(`Reset ${name}: deleted ${events} event(s). Run sync() to rebuild.`);
+  return source;
 }
 
 /**
@@ -221,15 +303,26 @@ function removeUntrackedEvents() {
 }
 
 /**
+ * Deletes a source's events and forgets its items: all of them, or only those dated inside
+ * `range` (items without a date are never inside one). An event an item outside the range
+ * still lists stays.
+ *
  * @param {Source<any, any>} source
  * @param {ScriptProperties} props
+ * @param {{ start: string, end: string }} [range] YYYY-MM-DD, both ends included
  * @returns {number} how many events were deleted
  */
-function clearSource_(source, props) {
+function clearSource_(source, props, range) {
+  const entries = Object.entries(loadState_(props, source.statePrefix));
+  /** @param {SyncedEntry} entry */
+  const inRange = (entry) =>
+    !range || (!!entry.date && entry.date >= range.start && entry.date <= range.end);
+  const stays = new Set(entries.filter(([, entry]) => !inRange(entry)).flatMap(([, entry]) => entry.ids));
   /** @type {Set<string>} */
   const handled = new Set(); // Several items can list one shared event.
-  for (const [key, entry] of Object.entries(loadState_(props, source.statePrefix))) {
-    const ids = entry.ids.filter((id) => !handled.has(id));
+  for (const [key, entry] of entries) {
+    if (!inRange(entry)) continue;
+    const ids = entry.ids.filter((id) => !handled.has(id) && !stays.has(id));
     for (const id of ids) handled.add(id);
     deleteEvents_(entry.calendarName, ids);
     props.deleteProperty(source.statePrefix + key);

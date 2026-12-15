@@ -74,6 +74,16 @@ interface RawParsed {
   events?: RawEvent[];
 }
 
+/**
+ * What forceSync rebuilds: one or more sources (all when absent) and, with `start`, the days
+ * from then on, or with `range`, the days from its start through its end. Dates are YYYY-MM-DD.
+ */
+interface ForceSyncOptions {
+  target?: string | string[];
+  start?: string;
+  range?: { start: string; end: string };
+}
+
 /** What the script remembers about a synced cell. */
 interface SyncedEntry {
   calendarName: string;
