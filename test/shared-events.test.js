@@ -267,3 +267,76 @@ test('a preview shares events in memory and writes nothing', () => {
   assert.ok(world.logs.some((l) => /Would add Downtown 2026-10-10 "Fire bisque"\n.*\n  shares 1 event\(s\) with other items/.test(l.text)));
   assert.equal(world.allEvents().length, events);
 });
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Stored IDs with no event behind them. */
+const deadIds = (world) => {
+  const live = new Set(world.allEvents().map((e) => e.id));
+  return entries(world).flatMap((entry) => entry.ids).filter((id) => !live.has(id));
+};
+
+test('a note edited into new text that names the same events keeps them all on the calendar', () => {
+  const world = sharedWorld({
+    ...REPLIES,
+    'Load bisque; fire bisque tomorrow': REPLIES['Load bisque, fire bisque tmro'],
+  });
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.fn.sync();
+
+  world.note(FRI, 'Load bisque; fire bisque tomorrow');
+  world.fn.sync();
+
+  assert.deepEqual(onDay(world, DT, FRI), ['🔵 Load Bisque']);
+  assert.deepEqual(onDay(world, DT, SAT), ['Fire Bisque']);
+  assert.deepEqual(deadIds(world), []);
+  assert.equal(world.state().length, 1);
+});
+
+test('a note edited but still naming an event another note shares keeps that one event', () => {
+  const world = sharedWorld({
+    ...REPLIES,
+    'Load bisque, fire bisque tomorrow!': REPLIES['Load bisque, fire bisque tmro'],
+  });
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.note(SAT, 'Fire bisque');
+  world.fn.sync();
+  const fire = eventId(world, DT, 'Fire Bisque');
+
+  world.note(FRI, 'Load bisque, fire bisque tomorrow!');
+  world.fn.sync();
+
+  assert.deepEqual(onDay(world, DT, SAT), ['Fire Bisque']);
+  assert.equal(eventId(world, DT, 'Fire Bisque'), fire);
+  assert.equal(holders(world, fire), 2);
+  assert.deepEqual(deadIds(world), []);
+});
+
+test("a note aging out of the window still protects the event it shares", () => {
+  const world = sharedWorld(REPLIES);
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.note(SAT, 'Fire bisque');
+  world.fn.sync();
+  const fire = eventId(world, DT, 'Fire Bisque');
+
+  world.nowMs += 15 * DAY; // The window now starts on Saturday: Friday's note ages out.
+  world.note(SAT, '');
+  world.fn.sync();
+
+  assert.equal(eventId(world, DT, 'Fire Bisque'), fire, "aged-out notes keep their events");
+  assert.match(world.summary(), /0 events removed/);
+});
+
+test('a note aging out of the window still lets a new note share its event', () => {
+  const world = sharedWorld(REPLIES);
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.fn.sync();
+  const fire = eventId(world, DT, 'Fire Bisque');
+
+  world.nowMs += 15 * DAY;
+  world.note(SAT, 'Fire bisque');
+  world.fn.sync();
+
+  assert.deepEqual(onDay(world, DT, SAT), ['Fire Bisque']);
+  assert.equal(eventId(world, DT, 'Fire Bisque'), fire);
+  assert.deepEqual(entries(world).map((entry) => entry.ids), [[fire]]);
+});
