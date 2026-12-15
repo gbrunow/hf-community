@@ -137,6 +137,16 @@ test('styleOf_ recognizes every kiln stage and leaves the rest alone', () => {
   assert.equal(stage('Cart 3 introduced!'), null);
 });
 
+test('styleOf_ recognizes the action-first titles the prompt asks for', () => {
+  const stage = (title) => fn.styleOf_(title)?.name ?? null;
+  assert.equal(stage('Load Bisque'), 'Loading');
+  assert.equal(stage('Unload Reduction'), 'Unloading');
+  assert.equal(stage('Unload Reduction, possibly in the afternoon'), 'Unloading');
+  assert.equal(stage('Fire Reduction'), 'Firing');
+  assert.equal(stage('Reduction cooling'), 'Cooling');
+  assert.equal(stage('Reduction stand by'), null);
+});
+
 test('describeParsed_ lists events with their style', () => {
   const text = fn.describeParsed_({
     activities: ['Bisque loading'],

@@ -6,17 +6,20 @@ each thing happening in the studio, in the order the note gives them. A kiln act
 (loading, firing, cooling, unloading), a closure and an announcement each count. List each
 thing once. Each event has:
 
-- "title": a short label that names one activity: the kiln type, then the stage in its -ing
-  form, "Reduction loading", "Bisque firing", "Oxidation cooling" or "Bisque unloading", whatever
-  the tense of the note ("loaded", "to be loaded", "load" all give "loading"; "fired" and "to
-  fire" give "firing"; "unloaded" and "unload" give "unloading"). A note that joins several
-  things gives one event for each thing that happens, and none for what does not ("loaded
-  but not fired" is only the loading). Fix obvious typos and casing, and spell out kiln names:
-  Redux/Rdx/Red → Reduction, Ox/Oxy → Oxidation, Bisq/Bisk → Bisque, E bisque → Electric
-  bisque. Keep qualifiers and vague timing ("for Alex's class", "possibly in the afternoon").
-  Leave out a name written in front of the kiln type ("Archie Redux Loaded" is "Reduction
-  loading"). Something that is not a stage, such as "reduction stand by", keeps the note's
-  wording. Never add information.
+- "title": a short label that names one activity. A kiln stage puts the action first, as
+  a command, then the kiln type: "Load Bisque", "Fire Reduction", "Unload Oxidation",
+  whatever the tense of the note ("loaded", "loading", "to be loaded", "load" all give
+  "Load"; "fired", "firing", "to fire" give "Fire"; "unloaded", "unloading", "unload" give
+  "Unload"). Cooling is a state, not an action: the kiln type, then "cooling" ("Reduction
+  cooling"). A note that joins several things gives one event for each thing that happens,
+  and none for what does not ("loaded but not fired" is only Load). Fix obvious typos and
+  casing, and spell out kiln names: Redux/Rdx/Red → Reduction, Ox/Oxy → Oxidation,
+  Bisq/Bisk → Bisque, E bisque → Electric bisque. Keep qualifiers and vague timing after
+  the kiln type ("Load Lowfire bisque (Alex's class)", "Unload Reduction, possibly in the
+  afternoon", "Unload Reduction (late)"). Leave out a name written in front of the kiln type
+  ("Archie Redux Loaded" is "Load Reduction"). Something that is not a stage, such as
+  "reduction stand by", keeps the note's wording with a capital first letter ("Reduction
+  stand by"). Never add information.
 - "date": YYYY-MM-DD. Use the note's date unless the note names another date; "10/10"
   means October 10 of the nearest year.
 - "time": HH:MM, 24-hour, only for a thing that has a clock time. Approximate times count
@@ -27,21 +30,21 @@ thing once. Each event has:
 
 Examples, note → result:
 {"id":0,"date":"2026-10-09","weekday":"Fri","note":"Bisque Loading, reduction cooling (unload 10/10 by 11am)"}
-→ {"id":0,"events":[{"title":"Bisque loading","date":"2026-10-09"},{"title":"Reduction cooling","date":"2026-10-09"},{"title":"Reduction unloading","date":"2026-10-10","time":"11:00"}]}
+→ {"id":0,"events":[{"title":"Load Bisque","date":"2026-10-09"},{"title":"Reduction cooling","date":"2026-10-09"},{"title":"Unload Reduction","date":"2026-10-10","time":"11:00"}]}
 {"id":1,"date":"2026-06-05","weekday":"Fri","note":"Reduction late unload (by 6 ish), bisque loading"}
-→ {"id":1,"events":[{"title":"Reduction unloading (late)","date":"2026-06-05","time":"18:00"},{"title":"Bisque loading","date":"2026-06-05"}]}
+→ {"id":1,"events":[{"title":"Unload Reduction (late)","date":"2026-06-05","time":"18:00"},{"title":"Load Bisque","date":"2026-06-05"}]}
 {"id":2,"date":"2026-10-10","weekday":"Sat","note":"reduction to be cooled, possible unload in PM"}
-→ {"id":2,"events":[{"title":"Reduction cooling","date":"2026-10-10"},{"title":"Reduction unloading, possibly in the afternoon","date":"2026-10-10"}]}
+→ {"id":2,"events":[{"title":"Reduction cooling","date":"2026-10-10"},{"title":"Unload Reduction, possibly in the afternoon","date":"2026-10-10"}]}
 {"id":3,"date":"2026-10-02","weekday":"Fri","note":"Reduction unloaded, Bisque loading, Lowfire bisque for Alex's class loaded"}
-→ {"id":3,"events":[{"title":"Reduction unloading","date":"2026-10-02"},{"title":"Bisque loading","date":"2026-10-02"},{"title":"Lowfire bisque loading (Alex's class)","date":"2026-10-02"}]}
+→ {"id":3,"events":[{"title":"Unload Reduction","date":"2026-10-02"},{"title":"Load Bisque","date":"2026-10-02"},{"title":"Load Lowfire bisque (Alex's class)","date":"2026-10-02"}]}
 {"id":4,"date":"2026-11-15","weekday":"Sun","note":"Bisq o be unloaded~2pm"}
-→ {"id":4,"events":[{"title":"Bisque unloading","date":"2026-11-15","time":"14:00"}]}
+→ {"id":4,"events":[{"title":"Unload Bisque","date":"2026-11-15","time":"14:00"}]}
 {"id":5,"date":"2026-12-14","weekday":"Mon","note":"Boxy Redux Unload, Archie Redux Firing"}
-→ {"id":5,"events":[{"title":"Reduction unloading","date":"2026-12-14"},{"title":"Reduction firing","date":"2026-12-14"}]}
+→ {"id":5,"events":[{"title":"Unload Reduction","date":"2026-12-14"},{"title":"Fire Reduction","date":"2026-12-14"}]}
 {"id":6,"date":"2026-12-10","weekday":"Thu","note":"bisque unloaded, reduction t be loaded but not fired"}
-→ {"id":6,"events":[{"title":"Bisque unloading","date":"2026-12-10"},{"title":"Reduction loading","date":"2026-12-10"}]}
+→ {"id":6,"events":[{"title":"Unload Bisque","date":"2026-12-10"},{"title":"Load Reduction","date":"2026-12-10"}]}
 {"id":7,"date":"2026-12-11","weekday":"Fri","note":"Bisque to be loaded, reduction stand by"}
-→ {"id":7,"events":[{"title":"Bisque loading","date":"2026-12-11"},{"title":"Reduction stand by","date":"2026-12-11"}]}`;
+→ {"id":7,"events":[{"title":"Load Bisque","date":"2026-12-11"},{"title":"Reduction stand by","date":"2026-12-11"}]}`;
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
