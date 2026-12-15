@@ -152,7 +152,7 @@ function createFresh_(run, context) {
       }
 
       const signatures = source.signatures?.(parsed);
-      const adopted = (signatures || []).map((signature) =>
+      let adopted = (signatures || []).map((signature) =>
         shared.get(sharedKey_(item.calendarName, signature)),
       );
       /** @type {string[]} */
@@ -161,6 +161,8 @@ function createFresh_(run, context) {
         ids = adopted.map((id, index) => id ?? `preview:${item.key}:${index}`);
       } else {
         const calendar = getCalendar_(item.calendarName, item.sheetUrl);
+        // An event deleted by hand is made again rather than listed.
+        adopted = adopted.map((id) => (id && calendar.getEventById(id) ? id : undefined));
         /** @type {string[]} */
         const created = [];
         try {

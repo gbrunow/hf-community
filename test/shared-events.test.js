@@ -362,3 +362,18 @@ test('a reset deletes a shared event once and counts it once', () => {
   assert.equal(lookups.length, 2, 'each event looked up and deleted once');
   assert.ok(world.logs.some((l) => l.text === 'Reset: deleted 2 event(s). Run sync() to rebuild.'));
 });
+
+test('an event deleted by hand is made again, not shared, by the next note naming it', () => {
+  const world = sharedWorld(REPLIES);
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.fn.sync();
+  delete world.calendars[DT].events[eventId(world, DT, 'Fire Bisque')];
+
+  world.note(SAT, 'Fire bisque');
+  world.fn.sync();
+
+  assert.deepEqual(onDay(world, DT, SAT), ['Fire Bisque']);
+  const fire = eventId(world, DT, 'Fire Bisque');
+  assert.equal(holders(world, fire), 1, "Saturday's note lists the new event");
+  assert.match(world.summary(), /1 new \(1 events added\)/);
+});
