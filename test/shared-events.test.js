@@ -80,6 +80,7 @@ test("that day's own note, added later, shares the event instead of copying it",
 
   assert.deepEqual(onDay(world, DT, SAT), ['Fire Bisque', '🟢 Unload Reduction'], 'titles compare case-insensitively');
   assert.equal(holders(world, eventId(world, DT, 'Fire Bisque')), 2, 'both notes list it');
+  assert.match(world.summary(), /1 new \(1 events added\)/, 'only the event it made counts');
   assert.deepEqual([...world.fn.findDuplicateEvents()], ['No duplicates among 3 events.']);
   const scan = world.fn.scanCalendars_();
   assert.equal(scan.tracked, 3);
@@ -259,6 +260,7 @@ test('a preview shares events in memory and writes nothing', () => {
 
   world.fn.preview();
 
+  assert.match(world.summary(), /1 new \(0 events to add\)/);
   assert.equal(JSON.stringify(world.props), before);
   assert.equal(world.allEvents().length, events);
   assert.ok(world.logs.some((l) => /Would add Downtown 2026-10-10 "Fire bisque"\n.*\n  shares 1 event\(s\) with other items/.test(l.text)));

@@ -178,9 +178,9 @@ function createFresh_(run, context) {
         }
       }
 
-      counts.added++;
-      counts.events += source.countEvents(parsed);
       const sharedCount = adopted.filter(Boolean).length;
+      counts.added++;
+      counts.events += source.countEvents(parsed) - sharedCount;
       console.log(
         `${dryRun ? 'Would add' : 'Added'} ${item.label}\n  → ${source.describe(parsed, item.payload)}` +
           (sharedCount ? `\n  shares ${sharedCount} event(s) with other items` : ''),
