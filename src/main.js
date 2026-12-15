@@ -60,11 +60,12 @@ function syncNow_() {
 
 /**
  * Deletes the events the script made and builds them again from the sheet, so a change to
- * how events are made shows on events that already exist. With no options it rebuilds every
- * source. `target` limits it to one source or several ("kiln", "discard", "closures",
- * "classes"); `start` to the days from then on; `range` to the days from its start through its
- * end. Only the days rebuilt are read by Gemini again, and only days the sync reads (from
- * WINDOW_PAST_DAYS ago to the source's look-ahead) are touched. Run it with
+ * how events are made shows on events that already exist. With no options it rebuilds both
+ * calendars. `target` limits it to the "kiln" calendar (kiln notes, discard days and closures)
+ * or the "classes" calendar, or an array of both; `start` limits it to the days from then on,
+ * `range` to the days from its start through its end. Only the days rebuilt are read by
+ * Gemini again, and only days the sync reads (from WINDOW_PAST_DAYS ago to the source's
+ * look-ahead) are touched. Run it with
  * `npm run fn -- forceSync -p '[{"target":"kiln","start":"2026-12-06"}]'`.
  *
  * @param {ForceSyncOptions} [options]
@@ -84,8 +85,13 @@ function forceSync(options = {}) {
  * @returns {{ sources: Source<any, any>[], start?: string, end?: string }}
  */
 function forceSyncScope_({ target, start, range } = {}) {
-  const names = target === undefined ? undefined : [target].flat();
-  const sources = names ? names.map(sourceNamed_) : sources_();
+  const calendars = target === undefined ? ['kiln', 'classes'] : [target].flat();
+  for (const calendar of calendars) {
+    if (calendar !== 'kiln' && calendar !== 'classes') {
+      throw new Error(`No calendar named "${calendar}"; the calendars are kiln, classes`);
+    }
+  }
+  const sources = sources_().filter((source) => calendars.includes(source.calendar));
   if (start !== undefined && range !== undefined) {
     throw new Error('Give either start or range, not both');
   }

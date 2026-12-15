@@ -125,6 +125,7 @@ function closuresSource_() {
 function eventsSource_(options) {
   return {
     name: options.name,
+    calendar: options.name === 'classes' ? 'classes' : 'kiln',
     statePrefix: options.statePrefix,
     lookaheadDays: options.lookaheadDays,
     usesModel: true,

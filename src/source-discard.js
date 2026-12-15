@@ -63,6 +63,7 @@ const DISCARD_SCHEMA = {
 function discardSource_() {
   return {
     name: 'discard',
+    calendar: 'kiln',
     statePrefix: DISCARD_STATE_PREFIX,
     usesModel: true,
     read: readDiscardTabs_,

@@ -75,11 +75,11 @@ interface RawParsed {
 }
 
 /**
- * What forceSync rebuilds: one or more sources (all when absent) and, with `start`, the days
+ * What forceSync rebuilds: one or both calendars (both when absent) and, with `start`, the days
  * from then on, or with `range`, the days from its start through its end. Dates are YYYY-MM-DD.
  */
 interface ForceSyncOptions {
-  target?: string | string[];
+  target?: 'kiln' | 'classes' | ('kiln' | 'classes')[];
   start?: string;
   range?: { start: string; end: string };
 }
@@ -128,6 +128,8 @@ interface Item<T> {
 /** A sheet tab (or part of one) that becomes calendar events. T is a payload, R a parse result. */
 interface Source<T, R> {
   name: string;
+  /** The calendar its events go on: the studio's main one or its classes calendar. */
+  calendar: 'kiln' | 'classes';
   /** Prefix of this source's entries in the script properties. */
   statePrefix: string;
   /** Days ahead this source covers; the global SYNC_MAX_DAYS_AHEAD when absent. */

@@ -1,21 +1,23 @@
-// forceSync() rebuilds everything; with options it rebuilds one or more sources, from a date on
-// or between two dates, and only those notes are read again.
+// forceSync() rebuilds everything; with options it rebuilds the kiln calendar (kiln notes,
+// discard days and closures) or the classes calendar, from a date on or between two dates, and
+// only those days are read again.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createWorld } = require('./harness');
-const { TAB, kilnRows, DISCARD_TAB_DT, discardRowsDT } = require('./fixture');
+const { TAB, kilnRows, DISCARD_TAB_DT, discardRowsDT, eventsTabs } = require('./fixture');
 
 const DT = 'Higher Fire · Kiln Notes & Events';
+const CLASSES = 'Higher Fire · Classes';
 const DAY = 86400000;
 
 /**
  * Today is Fri, Oct 9. Downtown's notes in the window are Sep 25, Oct 8, Oct 9, Oct 12 and
- * Oct 21; its discard schedule is the second source.
+ * Oct 21; it also has a discard schedule and an events tab (classes and closures).
  */
 function syncedWorld() {
   const world = createWorld({
-    tabs: { [TAB]: kilnRows(), [DISCARD_TAB_DT]: discardRowsDT() },
+    tabs: { ...eventsTabs(), [DISCARD_TAB_DT]: discardRowsDT() },
   });
   world.eval('CONFIG.STUDIOS.forEach((studio) => { studio.enabled = studio.header === "Downtown"; })');
   world.fn.sync();
@@ -38,20 +40,30 @@ function kept(before, world) {
 const notesSentToGemini = (world) =>
   world.requests.filter((r) => r.kind === 'kiln').flatMap((r) => r.notes.map((n) => n.date));
 
-test('forceSync with no options rebuilds every source', () => {
+/** The IDs of the classes calendar's events. */
+const classIds = (world) => world.events(CLASSES).map((e) => e.id).sort();
+/** The IDs of the discard days and closures, which share the kiln calendar. */
+const otherIds = (world) =>
+  world.events(DT).filter((e) => /discard day|clos/i.test(e.title)).map((e) => e.id).sort();
+
+test('forceSync with no options rebuilds every calendar', () => {
   const world = syncedWorld();
   const before = kilnIds(world);
+  const classes = classIds(world);
+  assert.ok(classes.length > 0);
 
   world.fn.forceSync();
 
   assert.deepEqual(kept(before, world), []);
   assert.equal(Object.keys(kilnIds(world)).length, Object.keys(before).length);
+  assert.equal(classIds(world).length, classes.length);
+  assert.ok(classIds(world).every((id) => !classes.includes(id)), 'classes rebuilt');
 });
 
 test('a start date rebuilds that source from that day on and leaves the rest', () => {
   const world = syncedWorld();
   const before = kilnIds(world);
-  const requests = world.requests.length;
+  const kilnRequests = world.requests.filter((r) => r.kind === 'kiln').length;
 
   world.fn.forceSync({ target: 'kiln', start: '2026-10-09' });
 
@@ -59,7 +71,7 @@ test('a start date rebuilds that source from that day on and leaves the rest', (
   assert.ok(keep.length > 0, 'the days before the start date keep their events');
   assert.ok(keep.every((key) => key < '2026-10-09'), `only days before the start date kept their ID: ${keep}`);
   assert.equal(Object.keys(kilnIds(world)).length, Object.keys(before).length, 'every event is back');
-  assert.equal(world.requests.length, requests + 1, 'one request');
+  assert.equal(world.requests.filter((r) => r.kind === 'kiln').length, kilnRequests + 1, 'one request');
   assert.deepEqual(
     notesSentToGemini(world).slice(-3),
     ['2026-10-09', '2026-10-12', '2026-10-21'],
@@ -82,36 +94,51 @@ test('a range rebuilds only the days between its two dates', () => {
   assert.equal(Object.keys(kilnIds(world)).length, Object.keys(before).length, 'every event is back');
 });
 
-test('a target leaves the other sources alone', () => {
+test('the kiln target rebuilds the kiln calendar and leaves the classes calendar alone', () => {
   const world = syncedWorld();
-  const discard = (w) => w.events(DT).filter((e) => /discard/i.test(e.title)).map((e) => e.id).sort();
-  const discardBefore = discard(world);
-  assert.ok(discardBefore.length > 0);
-  const discardRequests = world.requests.filter((r) => r.kind === 'discard').length;
+  const classes = classIds(world);
+  const others = otherIds(world);
+  assert.ok(others.length > 0, 'there are discard days and closures');
+  const classRequests = world.requests.filter((r) => r.kind === 'classes').length;
 
   world.fn.forceSync({ target: 'kiln' });
 
-  assert.deepEqual(discard(world), discardBefore);
-  assert.equal(world.requests.filter((r) => r.kind === 'discard').length, discardRequests);
+  assert.deepEqual(classIds(world), classes);
+  assert.equal(world.requests.filter((r) => r.kind === 'classes').length, classRequests);
+  assert.ok(otherIds(world).every((id) => !others.includes(id)), 'discard days and closures rebuilt');
 });
 
-test('a target can name several sources', () => {
+test('the classes target rebuilds the classes calendar and leaves the kiln calendar alone', () => {
   const world = syncedWorld();
-  const discard = (w) => w.events(DT).filter((e) => /discard/i.test(e.title)).map((e) => e.id).sort();
-  const discardBefore = discard(world);
+  const kiln = world.events(DT).map((e) => e.id).sort();
+  const classes = classIds(world);
+  const kilnRequests = world.requests.filter((r) => r.kind !== 'classes').length;
+
+  world.fn.forceSync({ target: 'classes' });
+
+  assert.deepEqual(world.events(DT).map((e) => e.id).sort(), kiln);
+  assert.ok(classIds(world).every((id) => !classes.includes(id)), 'classes rebuilt');
+  assert.equal(classIds(world).length, classes.length);
+  assert.equal(world.requests.filter((r) => r.kind !== 'classes').length, kilnRequests);
+});
+
+test('a target can name both calendars', () => {
+  const world = syncedWorld();
+  const classes = classIds(world);
   const kilnBefore = kilnIds(world);
 
-  world.fn.forceSync({ target: ['kiln', 'discard'] });
+  world.fn.forceSync({ target: ['kiln', 'classes'] });
 
-  assert.notDeepEqual(discard(world), discardBefore, 'discard rebuilt');
-  assert.deepEqual(kept(kilnBefore, world), [], 'kiln rebuilt');
+  assert.deepEqual(kept(kilnBefore, world), []);
+  assert.ok(classIds(world).every((id) => !classes.includes(id)));
 });
 
 test('bad options are refused before anything is deleted', () => {
   const world = syncedWorld();
   const events = world.allEvents().length;
   const bad = [
-    [{ target: 'nope' }, /No source named "nope"; the sources are kiln/],
+    [{ target: 'nope' }, /No calendar named "nope"; the calendars are kiln, classes/],
+    [{ target: ['kiln', 'discard'] }, /No calendar named "discard"/],
     [{ start: 'soon' }, /start must be a date like 2026-12-06/],
     [{ start: '2026-02-31' }, /start must be a date like 2026-12-06/],
     [{ range: { start: '2026-10-09' } }, /range needs a start and an end/],

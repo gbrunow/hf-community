@@ -9,6 +9,7 @@ const KILN_STATE_PREFIX = 'cell:';
 function kilnSource_() {
   return {
     name: 'kiln',
+    calendar: 'kiln',
     statePrefix: KILN_STATE_PREFIX,
     usesModel: true,
     read: ({ today, windowStart, windowEnd }) =>
