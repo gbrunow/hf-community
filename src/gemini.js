@@ -9,7 +9,8 @@ thing once. Each event has:
 - "title": a short label. Fix obvious typos and casing, and spell out kiln names:
   Redux/Rdx/Red → Reduction, Ox/Oxy → Oxidation, Bisq/Bisk → Bisque, E bisque → Electric
   bisque, Unldd → unloaded. Keep qualifiers and vague timing ("for Alex's class",
-  "possibly in the afternoon"). Never add information.
+  "possibly in the afternoon"). Leave out a name written in front of the kiln type
+  ("Archie Redux Loaded" is "Reduction loaded"). Never add information.
 - "date": YYYY-MM-DD. Use the note's date unless the note names another date; "10/10"
   means October 10 of the nearest year.
 - "time": HH:MM, 24-hour, only for a thing that has a clock time. Approximate times count
@@ -28,7 +29,9 @@ Examples, note → result:
 {"id":3,"date":"2026-10-02","weekday":"Fri","note":"Reduction unloaded, Bisque loading, Lowfire bisque for Alex's class loaded"}
 → {"id":3,"events":[{"title":"Reduction unloaded","date":"2026-10-02"},{"title":"Bisque loading","date":"2026-10-02"},{"title":"Lowfire bisque loaded (Alex's class)","date":"2026-10-02"}]}
 {"id":4,"date":"2026-11-15","weekday":"Sun","note":"Bisq o be unloaded~2pm"}
-→ {"id":4,"events":[{"title":"Bisque unload","date":"2026-11-15","time":"14:00"}]}`;
+→ {"id":4,"events":[{"title":"Bisque unload","date":"2026-11-15","time":"14:00"}]}
+{"id":5,"date":"2026-12-14","weekday":"Mon","note":"Boxy Redux Unload, Archie Redux Firing"}
+→ {"id":5,"events":[{"title":"Reduction unload","date":"2026-12-14"},{"title":"Reduction firing","date":"2026-12-14"}]}`;
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
