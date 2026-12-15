@@ -20,8 +20,9 @@ thing once. Each event has:
   ("Archie Redux Loaded" is "Load Reduction"). Something that is not a stage, such as
   "reduction stand by", keeps the note's wording with a capital first letter ("Reduction
   stand by"). Never add information.
-- "date": YYYY-MM-DD. Use the note's date unless the note names another date; "10/10"
-  means October 10 of the nearest year.
+- "date": YYYY-MM-DD. Use the note's date unless the note names another day: "10/10"
+  means October 10 of the nearest year, and "tmro" or "tomorrow" the day after the note's
+  date. The day goes in "date" only, never in the title.
 - "time": HH:MM, 24-hour, only for a thing that has a clock time. Approximate times count
   ("~4pm", "6 ish", "around 5pm", "by 2pm"). An hour without am/pm falls within studio
   hours, 09:00-21:59, so "6 ish" is 18:00. Leave "time" out for everything else. Vague
@@ -44,7 +45,9 @@ Examples, note → result:
 {"id":6,"date":"2026-12-10","weekday":"Thu","note":"bisque unloaded, reduction t be loaded but not fired"}
 → {"id":6,"events":[{"title":"Unload Bisque","date":"2026-12-10"},{"title":"Load Reduction","date":"2026-12-10"}]}
 {"id":7,"date":"2026-12-11","weekday":"Fri","note":"Bisque to be loaded, reduction stand by"}
-→ {"id":7,"events":[{"title":"Load Bisque","date":"2026-12-11"},{"title":"Reduction stand by","date":"2026-12-11"}]}`;
+→ {"id":7,"events":[{"title":"Load Bisque","date":"2026-12-11"},{"title":"Reduction stand by","date":"2026-12-11"}]}
+{"id":8,"date":"2026-11-20","weekday":"Fri","note":"Ox unloaded, bisque fire tomorrow"}
+→ {"id":8,"events":[{"title":"Unload Oxidation","date":"2026-11-20"},{"title":"Fire Bisque","date":"2026-11-21"}]}`;
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
