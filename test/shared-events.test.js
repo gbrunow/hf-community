@@ -377,3 +377,46 @@ test('an event deleted by hand is made again, not shared, by the next note namin
   assert.equal(holders(world, fire), 1, "Saturday's note lists the new event");
   assert.match(world.summary(), /1 new \(1 events added\)/);
 });
+
+const descriptionOf = (world, calendar, title) =>
+  world.events(calendar).find((e) => e.title === title).description;
+
+test("a shared event quotes the note of the day it is on, whichever note made it first", () => {
+  const world = sharedWorld(REPLIES);
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.fn.sync();
+  assert.match(descriptionOf(world, DT, 'Fire Bisque'), /Fri, Oct 9/, "made from Friday's note");
+
+  world.note(SAT, 'Fire bisque');
+  world.fn.sync();
+
+  const description = descriptionOf(world, DT, 'Fire Bisque');
+  assert.match(description, /Sat, Oct 10/);
+  assert.doesNotMatch(description, /Fri, Oct 9/);
+});
+
+test("a note for another day does not take over the day's own description", () => {
+  const world = sharedWorld(REPLIES);
+  world.note(SAT, 'Fire bisque');
+  world.fn.sync();
+
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.fn.sync();
+
+  const description = descriptionOf(world, DT, 'Fire Bisque');
+  assert.match(description, /Sat, Oct 10/);
+  assert.doesNotMatch(description, /Fri, Oct 9/);
+  assert.equal(world.events(DT).filter((e) => e.title === 'Fire Bisque').length, 1);
+});
+
+test("two notes that are new together leave the event with the day's own description", () => {
+  const world = sharedWorld(REPLIES);
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.note(SAT, 'Fire bisque');
+
+  world.fn.sync();
+
+  const description = descriptionOf(world, DT, 'Fire Bisque');
+  assert.match(description, /Sat, Oct 10/);
+  assert.doesNotMatch(description, /Fri, Oct 9/);
+});

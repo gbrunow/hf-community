@@ -17,7 +17,11 @@ function createEvents_(calendar, cell, parsed, adopted) {
   const created = [];
   const ids = kilnEvents_(parsed).map((item, index) => {
     const existing = adopted[index];
-    if (existing) return existing;
+    if (existing) {
+      // The note of the day the event is on is the one it quotes, whichever note made it.
+      if (item.date === isoDate_(cell.date)) calendar.getEventById(existing)?.setDescription(description);
+      return existing;
+    }
     const { style, title } = styledTitle_(item.title);
     let event;
     if (item.time) {
