@@ -226,11 +226,13 @@ function removeUntrackedEvents() {
  * @returns {number} how many events were deleted
  */
 function clearSource_(source, props) {
-  let events = 0;
+  /** @type {Set<string>} */
+  const handled = new Set(); // Several items can list one shared event.
   for (const [key, entry] of Object.entries(loadState_(props, source.statePrefix))) {
-    deleteEvents_(entry.calendarName, entry.ids);
-    events += entry.ids.length;
+    const ids = entry.ids.filter((id) => !handled.has(id));
+    for (const id of ids) handled.add(id);
+    deleteEvents_(entry.calendarName, ids);
     props.deleteProperty(source.statePrefix + key);
   }
-  return events;
+  return handled.size;
 }

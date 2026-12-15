@@ -342,3 +342,23 @@ test('a note aging out of the window still lets a new note share its event', () 
   assert.equal(eventId(world, DT, 'Fire Bisque'), fire);
   assert.deepEqual(entries(world).map((entry) => entry.ids), [[fire]]);
 });
+
+test('a reset deletes a shared event once and counts it once', () => {
+  const world = sharedWorld(REPLIES);
+  world.note(FRI, 'Load bisque, fire bisque tmro');
+  world.note(SAT, 'Fire bisque');
+  world.fn.sync();
+  const calendar = world.calendars[DT];
+  const lookups = [];
+  const getEventById = calendar.getEventById;
+  calendar.getEventById = (id) => {
+    lookups.push(id);
+    return getEventById(id);
+  };
+
+  world.fn.reset();
+
+  assert.deepEqual(world.events(DT), []);
+  assert.equal(lookups.length, 2, 'each event looked up and deleted once');
+  assert.ok(world.logs.some((l) => l.text === 'Reset: deleted 2 event(s). Run sync() to rebuild.'));
+});
