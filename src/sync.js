@@ -99,14 +99,18 @@ function run_({ dryRun, pastDays, ignoreState = false }) {
 
 /**
  * Parses a source's new items in batches and creates their events. Returns whether the
- * run ran out of time.
+ * run ran out of time. For a source with signatures, an event another kept item of the
+ * source already lists on the same calendar is listed again instead of made again, and so
+ * is one an item earlier in the same run made.
  *
- * @param {{ source: Source<any, any>, fresh: Item<any>[] }} run
+ * @param {{ source: Source<any, any>, fresh: Item<any>[], state: Record<string, SyncedEntry>, seen: Set<string>, window: SyncWindow }} run
  * @param {SyncContext} context
  * @returns {boolean}
  */
-function createFresh_({ source, fresh }, context) {
+function createFresh_(run, context) {
+  const { source, fresh } = run;
   const { props, dryRun, counts, outOfTime, model } = context;
+  const shared = sharedEvents_(run);
   if (source.usesModel && fresh.length) context.modelUsed = true;
   const batchSize = Math.ceil(
     fresh.length /
@@ -147,14 +151,20 @@ function createFresh_({ source, fresh }, context) {
         continue;
       }
 
+      const signatures = source.signatures?.(parsed);
+      const adopted = (signatures || []).map((signature) =>
+        shared.get(sharedKey_(item.calendarName, signature)),
+      );
       /** @type {string[]} */
       let ids = [];
-      if (!dryRun) {
+      if (dryRun) {
+        ids = adopted.map((id, index) => id ?? `preview:${item.key}:${index}`);
+      } else {
         const calendar = getCalendar_(item.calendarName, item.sheetUrl);
         /** @type {string[]} */
         const created = [];
         try {
-          ids = source.createEvents(trackCreated_(calendar, created), item.payload, parsed);
+          ids = source.createEvents(trackCreated_(calendar, created), item.payload, parsed, adopted);
         } catch (e) {
           // Events made before the failure aren't recorded anywhere, and the next run would
           // make them again, so they go. A failure here is most often Calendar's quota, which
@@ -170,19 +180,25 @@ function createFresh_({ source, fresh }, context) {
 
       counts.added++;
       counts.events += source.countEvents(parsed);
+      const sharedCount = adopted.filter(Boolean).length;
       console.log(
-        `${dryRun ? 'Would add' : 'Added'} ${item.label}\n  → ${source.describe(parsed, item.payload)}`,
+        `${dryRun ? 'Would add' : 'Added'} ${item.label}\n  → ${source.describe(parsed, item.payload)}` +
+          (sharedCount ? `\n  shares ${sharedCount} event(s) with other items` : ''),
+      );
+
+      signatures?.forEach((signature, index) =>
+        shared.set(sharedKey_(item.calendarName, signature), ids[index]),
       );
       if (dryRun) continue;
 
-      props.setProperty(
-        source.statePrefix + item.key,
-        JSON.stringify({
-          calendarName: item.calendarName,
-          date: item.date ? isoDate_(item.date) : null,
-          ids,
-        }),
-      );
+      /** @type {SyncedEntry} */
+      const entry = {
+        calendarName: item.calendarName,
+        date: item.date ? isoDate_(item.date) : null,
+        ids,
+        ...(signatures && { signatures }),
+      };
+      props.setProperty(source.statePrefix + item.key, JSON.stringify(entry));
     }
   }
   return false;
@@ -229,34 +245,107 @@ function removeCreated_(calendar, ids) {
 }
 
 /**
- * Removes the events of items that are no longer in the source: edited or cleared
- * (inside the window), or aged out of it (forgotten, their events kept). Items without a
- * date are never in the window or out of it, so they are removed whenever they vanish.
+ * What a sync does with a stored item: keep it (still in the source, or past the end of the
+ * window), forget it but keep its events (aged out of the window), or remove its events
+ * (edited or cleared inside the window). Items without a date are never in the window or
+ * out of it, so they are removed whenever they vanish.
+ *
+ * @param {string} key
+ * @param {SyncedEntry} entry
+ * @param {{ seen: Set<string>, window: SyncWindow }} run
+ * @returns {'keep' | 'forget' | 'remove'}
+ */
+function entryFate_(key, entry, { seen, window }) {
+  if (seen.has(key)) return 'keep';
+  if (!entry.date) return 'remove';
+  const date = parseIsoDate_(entry.date);
+  if (date < window.windowStart) return 'forget';
+  if (date > window.windowEnd) return 'keep';
+  return 'remove';
+}
+
+/**
+ * The events a new item of the run's source may share: those the stored items whose events
+ * stay list with a signature, by sharedKey_. Entries saved without signatures never match.
+ *
+ * @param {{ source: Source<any, any>, state: Record<string, SyncedEntry>, seen: Set<string>, window: SyncWindow }} run
+ * @returns {Map<string, string>} the event ID by sharedKey_
+ */
+function sharedEvents_(run) {
+  /** @type {Map<string, string>} */
+  const shared = new Map();
+  if (!run.source.signatures) return shared;
+  for (const [key, entry] of Object.entries(run.state)) {
+    if (entryFate_(key, entry, run) === 'remove') continue;
+    entry.signatures?.forEach((signature, index) => {
+      const id = entry.ids[index];
+      if (id) shared.set(sharedKey_(entry.calendarName, signature), id);
+    });
+  }
+  return shared;
+}
+
+/**
+ * @param {string} calendarName
+ * @param {string} signature
+ * @returns {string}
+ */
+function sharedKey_(calendarName, signature) {
+  return `${calendarName}\u0000${signature}`;
+}
+
+/**
+ * Identifies an event across items: its title in lower case, without the style's emoji
+ * (which createEvents adds), its date and its time ('' for an all-day event).
+ *
+ * @param {string} title
+ * @param {string} date YYYY-MM-DD
+ * @param {string} [time] HH:MM
+ * @returns {string}
+ */
+function eventSignature_(title, date, time = '') {
+  return [title.trim().replace(/\s+/g, ' ').toLowerCase(), date, time].join('\u0000');
+}
+
+/**
+ * Removes the events of items that are no longer in the source (see entryFate_), except
+ * those another stored item still lists: an event shared by several items goes with the
+ * last of them.
  *
  * @param {{ source: Source<any, any>, state: Record<string, SyncedEntry>, seen: Set<string>, window: SyncWindow }} run
  * @param {SyncContext} context
  */
-function removeVanished_({ source, state, seen, window }, context) {
+function removeVanished_(run, context) {
+  const { source, state } = run;
   const { props, dryRun, counts } = context;
-  const { windowStart, windowEnd } = window;
+  /** @type {[string, SyncedEntry][]} */
+  const removed = [];
+  /** @type {Set<string>} */
+  const listed = new Set();
   for (const [key, entry] of Object.entries(state)) {
-    if (seen.has(key)) continue;
-    if (entry.date) {
-      const date = parseIsoDate_(entry.date);
-      if (date < windowStart) {
-        // Aged out of the window: keep its events, forget the item.
-        if (!dryRun) props.deleteProperty(source.statePrefix + key);
-        continue;
-      }
-      if (date > windowEnd) continue;
+    const fate = entryFate_(key, entry, run);
+    if (fate === 'remove') {
+      removed.push([key, entry]);
+      continue;
     }
+    for (const id of entry.ids) listed.add(id);
+    if (fate === 'forget' && !dryRun) props.deleteProperty(source.statePrefix + key);
+  }
 
-    counts.removed += entry.ids.length;
+  /** @type {Set<string>} */
+  const deleted = new Set();
+  for (const [key, entry] of removed) {
+    const kept = entry.ids.filter((id) => listed.has(id)).length;
+    // An event several removed items list is deleted, and counted, once.
+    const ids = entry.ids.filter((id) => !listed.has(id) && !deleted.has(id));
+    for (const id of ids) deleted.add(id);
+    counts.removed += ids.length;
     console.log(
-      `${dryRun ? 'Would remove' : 'Removed'} ${entry.ids.length} event(s) for ${entry.calendarName} ${entry.date ?? source.name}`,
+      `${dryRun ? 'Would remove' : 'Removed'} ${ids.length} event(s) for ${entry.calendarName} ${entry.date ?? source.name}` +
+        (kept ? ` (${kept} kept: another item lists them)` : ''),
     );
     if (dryRun) continue;
-    deleteEvents_(entry);
+    deleteEvents_(entry.calendarName, ids);
     props.deleteProperty(source.statePrefix + key);
   }
 }

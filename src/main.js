@@ -228,7 +228,7 @@ function removeUntrackedEvents() {
 function clearSource_(source, props) {
   let events = 0;
   for (const [key, entry] of Object.entries(loadState_(props, source.statePrefix))) {
-    deleteEvents_(entry);
+    deleteEvents_(entry.calendarName, entry.ids);
     events += entry.ids.length;
     props.deleteProperty(source.statePrefix + key);
   }

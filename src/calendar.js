@@ -2,9 +2,11 @@
  * @param {StudioCalendar} calendar
  * @param {Cell} cell
  * @param {Parsed} parsed
- * @returns {string[]}
+ * @param {(string | undefined)[]} [adopted] aligned with kilnSignatures_: an existing event's
+ *   ID to list instead of making that event
+ * @returns {string[]} aligned with kilnSignatures_
  */
-function createEvents_(calendar, cell, parsed) {
+function createEvents_(calendar, cell, parsed, adopted = []) {
   const description = eventDescription_(calendar, 'kiln', {
     dateLabel: cell.dateLabel,
     text: cell.text,
@@ -12,25 +14,43 @@ function createEvents_(calendar, cell, parsed) {
   });
   const options = { description, location: cell.studio.location };
   /** @type {{ style: EventStyle | null, event: CalendarEventHandle }[]} */
-  const events = [];
-  for (const activity of parsed.activities) {
-    const { style, title } = styledTitle_(activity.title);
-    events.push({
-      style,
-      event: calendar.createAllDayEvent(title, parseIsoDate_(activity.date), options),
-    });
-  }
-  for (const item of parsed.timed) {
-    const start = dateAt_(item.date, item.time);
-    const end = new Date(start.getTime() + CONFIG.TIMED_EVENT_MINUTES * 60000);
+  const created = [];
+  const ids = kilnEvents_(parsed).map((item, index) => {
+    const existing = adopted[index];
+    if (existing) return existing;
     const { style, title } = styledTitle_(item.title);
-    events.push({
-      style,
-      event: calendar.createEvent(title, start, end, options),
-    });
-  }
-  for (const { style, event } of events) styleEvent_(event, style);
-  return events.map(({ event }) => event.getId());
+    let event;
+    if (item.time) {
+      const start = dateAt_(item.date, item.time);
+      const end = new Date(start.getTime() + CONFIG.TIMED_EVENT_MINUTES * 60000);
+      event = calendar.createEvent(title, start, end, options);
+    } else {
+      event = calendar.createAllDayEvent(title, parseIsoDate_(item.date), options);
+    }
+    created.push({ style, event });
+    return event.getId();
+  });
+  for (const { style, event } of created) styleEvent_(event, style);
+  return ids;
+}
+
+/**
+ * A note's events in the order createEvents_ makes them: the all-day activities, then the
+ * timed items.
+ *
+ * @param {Parsed} parsed
+ * @returns {{ title: string, date: string, time?: string }[]}
+ */
+function kilnEvents_(parsed) {
+  return [...parsed.activities, ...parsed.timed];
+}
+
+/**
+ * @param {Parsed} parsed
+ * @returns {string[]}
+ */
+function kilnSignatures_(parsed) {
+  return kilnEvents_(parsed).map((item) => eventSignature_(item.title, item.date, item.time));
 }
 
 /**
@@ -65,12 +85,13 @@ function styleOf_(title) {
 }
 
 /**
- * @param {SyncedEntry} entry
+ * @param {string} calendarName
+ * @param {string[]} ids
  */
-function deleteEvents_(entry) {
-  const calendar = CalendarApp.getCalendarsByName(entry.calendarName)[0];
+function deleteEvents_(calendarName, ids) {
+  const calendar = CalendarApp.getCalendarsByName(calendarName)[0];
   if (!calendar) return;
-  for (const id of entry.ids) {
+  for (const id of ids) {
     const event = calendar.getEventById(id);
     if (event) event.deleteEvent(); // Null if it was already deleted by hand.
   }

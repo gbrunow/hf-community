@@ -80,6 +80,11 @@ interface SyncedEntry {
   /** YYYY-MM-DD; null for items that belong to no single day. */
   date: string | null;
   ids: string[];
+  /**
+   * Each event's signature (eventSignature_), aligned with ids, for sources whose items share
+   * events; absent for other sources and for entries saved before sharing existed.
+   */
+  signatures?: string[];
 }
 
 type StudioCalendar = GoogleAppsScript.Calendar.Calendar;
@@ -125,8 +130,18 @@ interface Source<T, R> {
   read(window: SyncWindow): Item<T>[];
   /** One result per payload, in order; undefined for a payload that could not be parsed. */
   parse(payloads: T[], model: string): (R | undefined)[];
-  /** Creates the events and returns their IDs. */
-  createEvents(calendar: StudioCalendar, payload: T, result: R): string[];
+  /**
+   * Creates the events and returns their IDs. With signatures, adopted holds, aligned with
+   * them, the ID of another item's event to list instead of making one; the IDs returned
+   * are then aligned with the signatures too.
+   */
+  createEvents(calendar: StudioCalendar, payload: T, result: R, adopted: (string | undefined)[]): string[];
+  /**
+   * Present for a source whose items can name the same event: one signature per event
+   * createEvents makes, in its order. Items of the source on one calendar share an event
+   * whose signature matches.
+   */
+  signatures?(result: R): string[];
   /** One line for the logs; payload is the item the result came from. */
   describe(result: R, payload: T): string;
   countEvents(result: R): number;
